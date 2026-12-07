@@ -1,0 +1,49 @@
+<?php
+
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\ConferenceController;
+use App\Http\Controllers\Api\PaymentController;
+use App\Http\Controllers\Api\PublicationController;
+use App\Http\Controllers\Api\SubmissionController;
+use App\Http\Controllers\Api\SubscriptionController;
+use Illuminate\Support\Facades\Route;
+
+Route::prefix('v1')->group(function (): void {
+    // Public Auth
+    Route::post('/auth/register', [AuthController::class, 'register']);
+    Route::post('/auth/login', [AuthController::class, 'login']);
+
+    // Public Discovery: Publications, Journals, Disciplines
+    Route::get('/publications', [PublicationController::class, 'index']);
+    Route::get('/publications/{slug}', [PublicationController::class, 'show']);
+    Route::get('/journals', [PublicationController::class, 'journals']);
+    Route::get('/disciplines', [PublicationController::class, 'disciplines']);
+
+    // Public Subscriptions Plans & Bakong Payment Verification
+    Route::get('/subscription-plans', [SubscriptionController::class, 'plans']);
+    Route::get('/payments/{transactionId}/check', [PaymentController::class, 'check']);
+
+    // Public Conference & News
+    Route::get('/conference/{slug?}', [ConferenceController::class, 'show']);
+    Route::post('/conference/{slug}/register', [ConferenceController::class, 'register']);
+    Route::post('/conference/register', [ConferenceController::class, 'register']);
+    Route::get('/news', [ConferenceController::class, 'news']);
+    Route::get('/news/{slug}', [ConferenceController::class, 'newsShow']);
+
+    // Authenticated Researcher / Reviewer / Editor Routes
+    Route::middleware('auth:sanctum')->group(function (): void {
+        Route::get('/auth/me', [AuthController::class, 'me']);
+        Route::post('/auth/logout', [AuthController::class, 'logout']);
+
+        // Subscriptions (1-year paper submission fee)
+        Route::get('/subscriptions', [SubscriptionController::class, 'index']);
+        Route::post('/subscriptions', [SubscriptionController::class, 'store']);
+
+        // Submissions & Peer Review
+        Route::get('/submissions', [SubmissionController::class, 'index']);
+        Route::post('/submissions', [SubmissionController::class, 'store']);
+        Route::get('/submissions/{submission}', [SubmissionController::class, 'show']);
+        Route::patch('/submissions/{submission}/status', [SubmissionController::class, 'updateStatus']);
+        Route::post('/submissions/{submission}/reviews', [SubmissionController::class, 'storeReview']);
+    });
+});
