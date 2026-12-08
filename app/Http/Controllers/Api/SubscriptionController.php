@@ -20,7 +20,7 @@ class SubscriptionController extends Controller
 {
     public function plans(): JsonResponse
     {
-        $plans = collect(SubscriptionPlan::cases())->map(fn (SubscriptionPlan $plan) => [
+        $plans = collect(SubscriptionPlan::cases())->map(fn(SubscriptionPlan $plan) => [
             'id' => $plan->value,
             'label' => $plan->label(),
             'price_usd' => $plan->priceUsd(),
@@ -34,7 +34,7 @@ class SubscriptionController extends Controller
     {
         $subscriptions = $request->user()
             ->subscriptions()
-            ->with(['payments' => fn ($q) => $q->latest()])
+            ->with(['payments' => fn($q) => $q->latest()])
             ->latest()
             ->get();
 
@@ -65,7 +65,7 @@ class SubscriptionController extends Controller
             $khqr = $bakong->generate(
                 amount: $plan->priceUsd(),
                 billNumber: $billNumber,
-                purpose: "1-year {$plan->label()} paper submission subscription",
+                purpose: "Journal Subscription",
             );
 
             $subscription->payments()->create([
@@ -83,7 +83,7 @@ class SubscriptionController extends Controller
         });
 
         return ApiResponse::success(
-            new SubscriptionResource($subscription->load(['payments' => fn ($q) => $q->latest()])),
+            new SubscriptionResource($subscription->load(['payments' => fn($q) => $q->latest()])),
             $plan->requiresPayment() ? 'Subscription created. Complete payment via Bakong KHQR.' : '1-year subscription activated.',
             201,
         );

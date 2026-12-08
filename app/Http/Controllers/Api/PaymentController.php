@@ -42,7 +42,7 @@ class PaymentController extends Controller
         }
 
         if ($payment->md5 && $bakong->checkTransactionByMd5($payment->md5)) {
-            DB::transaction(fn () => $payment->markAsPaid());
+            DB::transaction(fn() => $payment->markAsPaid());
         }
 
         return ApiResponse::success(new PaymentResource($payment->fresh()));

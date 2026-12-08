@@ -15,7 +15,7 @@ class BakongKhqrClient
      *
      * @return array{qr: string, md5: string}
      */
-    public function generate(float $amount, string $billNumber, string $purpose = 'Research paper subscription.'): array
+    public function generate(float $amount, string $billNumber, string $purpose = 'Journal Subscription.'): array
     {
         if (! class_exists(BakongKHQR::class) || ! class_exists(IndividualInfo::class)) {
             throw new PaymentException('Bakong KHQR SDK is not installed.');

@@ -20,11 +20,11 @@ class PublicationController extends Controller
         $query = Publication::query()->with(['journal', 'discipline', 'tags']);
 
         if ($category = $request->query('category')) {
-            $query->whereHas('discipline', fn ($q) => $q->where('slug', $category)->orWhere('name', $category));
+            $query->whereHas('discipline', fn($q) => $q->where('slug', $category)->orWhere('name', $category));
         }
 
         if ($journal = $request->query('journal')) {
-            $query->whereHas('journal', fn ($q) => $q->where('slug', $journal));
+            $query->whereHas('journal', fn($q) => $q->where('slug', $journal));
         }
 
         if ($search = $request->query('search')) {
