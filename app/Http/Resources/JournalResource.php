@@ -14,6 +14,7 @@ class JournalResource extends JsonResource
             'slug' => $this->slug,
             'name' => $this->name,
             'description' => $this->description,
+            'publications_count' => $this->whenCounted('publications'),
         ];
     }
 }

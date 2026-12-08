@@ -68,7 +68,9 @@ class PublicationController extends Controller
 
     public function journals(): JsonResponse
     {
-        return ApiResponse::success(JournalResource::collection(Journal::orderBy('name')->get()));
+        return ApiResponse::success(
+            JournalResource::collection(Journal::withCount('publications')->orderBy('name')->get())
+        );
     }
 
     public function disciplines(): JsonResponse

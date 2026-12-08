@@ -39,7 +39,7 @@ class MvpApiTest extends TestCase
 
         $this->getJson('/api/v1/journals')
             ->assertOk()
-            ->assertJsonCount(3, 'data');
+            ->assertJsonCount(6, 'data');
 
         $this->getJson('/api/v1/conference')
             ->assertOk()

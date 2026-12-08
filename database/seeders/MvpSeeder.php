@@ -37,14 +37,38 @@ class MvpSeeder extends Seeder
         );
 
         $journals = [
-            'camnoi-science-technology' => 'CAMNOI Journal of Science & Technology',
-            'camnoi-social-sciences' => 'CAMNOI Journal of Social Sciences',
-            'camnoi-health-environment' => 'CAMNOI Journal of Health & Environment',
+            'camnoi-science-technology' => [
+                'name' => 'CAMNOI Journal of Science & Technology',
+                'description' => 'Peer-reviewed research in artificial intelligence, data science, cybersecurity, and computing systems.',
+            ],
+            'camnoi-engineering-energy' => [
+                'name' => 'CAMNOI Journal of Engineering & Energy',
+                'description' => 'Applied engineering, renewable energy grids, smart materials, and sustainable infrastructure.',
+            ],
+            'camnoi-medicine-health' => [
+                'name' => 'CAMNOI Journal of Medicine & Public Health',
+                'description' => 'Clinical decision support, epidemiology, digital health, and community healthcare systems.',
+            ],
+            'camnoi-health-environment' => [
+                'name' => 'CAMNOI Journal of Health & Environment',
+                'description' => 'Climate resilience, water governance, biodiversity conservation, and environmental monitoring.',
+            ],
+            'camnoi-social-sciences' => [
+                'name' => 'CAMNOI Journal of Social Sciences & Education',
+                'description' => 'Digital inclusion, higher education, regional policy, and socioeconomic development.',
+            ],
+            'camnoi-business-innovation' => [
+                'name' => 'CAMNOI Journal of Business & Innovation',
+                'description' => 'Digital transformation, entrepreneurship, sustainable supply chains, and organizational strategy.',
+            ],
         ];
 
         $journalModels = [];
-        foreach ($journals as $slug => $name) {
-            $journalModels[$slug] = Journal::firstOrCreate(['slug' => $slug], ['name' => $name]);
+        foreach ($journals as $slug => $meta) {
+            $journalModels[$slug] = Journal::firstOrCreate(
+                ['slug' => $slug],
+                ['name' => $meta['name'], 'description' => $meta['description']]
+            );
         }
 
         $disciplines = [
