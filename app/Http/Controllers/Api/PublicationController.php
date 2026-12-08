@@ -35,6 +35,10 @@ class PublicationController extends Controller
             });
         }
 
+        if ($request->boolean('open_access')) {
+            $query->where('open_access', true);
+        }
+
         match ($request->query('sort')) {
             'popular' => $query->orderByDesc('citations_count'),
             default => $query->orderByDesc('published_on'),

@@ -5,13 +5,16 @@ namespace Database\Seeders;
 use App\Enums\CommitteeGroup;
 use App\Enums\DateStatus;
 use App\Enums\SessionType;
+use App\Enums\UserRole;
 use App\Models\Conference;
 use App\Models\Discipline;
 use App\Models\Journal;
 use App\Models\NewsArticle;
 use App\Models\Publication;
 use App\Models\Tag;
+use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class DatabaseSeeder extends Seeder
@@ -22,7 +25,7 @@ class DatabaseSeeder extends Seeder
             'CAMNOI Journal of Science & Technology',
             'CAMNOI Journal of Social Sciences',
             'CAMNOI Journal of Health & Environment',
-        ])->mapWithKeys(fn (string $name) => [
+        ])->mapWithKeys(fn(string $name) => [
             $name => Journal::firstOrCreate(['slug' => Str::slug($name)], ['name' => $name]),
         ]);
 
@@ -33,7 +36,7 @@ class DatabaseSeeder extends Seeder
             ['Environmental science', 'Climate, ecology & sustainability'],
             ['Social sciences', 'Society, education & economics'],
             ['Business & management', 'Organizations, markets & strategy'],
-        ])->mapWithKeys(fn (array $item) => [
+        ])->mapWithKeys(fn(array $item) => [
             $item[0] => Discipline::firstOrCreate(
                 ['slug' => Str::slug($item[0])],
                 ['name' => $item[0], 'focus' => $item[1]]
@@ -86,7 +89,7 @@ class DatabaseSeeder extends Seeder
                 ]
             );
 
-            $tagIds = collect($item['tags'])->map(fn (string $tagName) => Tag::firstOrCreate(
+            $tagIds = collect($item['tags'])->map(fn(string $tagName) => Tag::firstOrCreate(
                 ['slug' => Str::slug($tagName)],
                 ['name' => $tagName]
             )->id);
@@ -140,6 +143,18 @@ class DatabaseSeeder extends Seeder
                 'summary' => 'Three days of keynotes, technical sessions, and workshops are now published.',
                 'body' => ['The full three-day program is now available, with keynote talks, parallel technical sessions, and a closing panel.'],
                 'published_on' => now(),
+            ]
+        );
+
+        User::updateOrCreate(
+            [
+                'email' => 'virachamreun@gmail.com'
+            ],
+            [
+                'name' => 'Chamreun Vira',
+                'password' => Hash::make('Vira168168'),
+                'department' => 'Computer Science',
+                'role' => UserRole::Admin->value
             ]
         );
     }

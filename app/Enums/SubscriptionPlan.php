@@ -11,9 +11,9 @@ enum SubscriptionPlan: string
     public function label(): string
     {
         return match ($this) {
-            self::Basic => 'Basic',
-            self::Professional => 'Professional (1 Year)',
-            self::Institutional => 'Institutional (1 Year)',
+            self::Basic => 'Basic (Reader)',
+            self::Professional => 'Researcher ($1 / Year)',
+            self::Institutional => 'Institutional ($5 / Year)',
         };
     }
 
@@ -21,8 +21,8 @@ enum SubscriptionPlan: string
     {
         return match ($this) {
             self::Basic => 0.00,
-            self::Professional => 12.00,
-            self::Institutional => 60.00,
+            self::Professional => 1.00,
+            self::Institutional => 5.00,
         };
     }
 
@@ -34,5 +34,16 @@ enum SubscriptionPlan: string
     public function requiresPayment(): bool
     {
         return $this->priceUsd() > 0;
+    }
+
+    /**
+     * Only paid 1-year plans ($1 Researcher / $5 Institutional) unlock paper submission.
+     */
+    public function canSubmitPapers(): bool
+    {
+        return match ($this) {
+            self::Basic => false,
+            self::Professional, self::Institutional => true,
+        };
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\SubscriptionPlan;
 use App\Enums\UserRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -66,11 +67,16 @@ class User extends Authenticatable
     }
 
     /**
-     * Check if the user (or their institution) holds an active 1-year submission subscription.
+     * Check if the user (or their institution) holds an active paid 1-year submission subscription ($1 or $5).
      */
     public function hasActiveSubscription(): bool
     {
-        $hasDirect = $this->subscriptions()->active()->exists();
+        $paidPlans = [SubscriptionPlan::Professional, SubscriptionPlan::Institutional];
+
+        $hasDirect = $this->subscriptions()
+            ->active()
+            ->whereIn('plan', $paidPlans)
+            ->exists();
 
         if ($hasDirect) {
             return true;
@@ -79,6 +85,7 @@ class User extends Authenticatable
         if ($this->institution_id !== null) {
             return Subscription::query()
                 ->where('institution_id', $this->institution_id)
+                ->whereIn('plan', $paidPlans)
                 ->active()
                 ->exists();
         }

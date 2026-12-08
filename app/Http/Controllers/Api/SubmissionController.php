@@ -11,12 +11,16 @@ use App\Http\Requests\Submission\StoreSubmissionRequest;
 use App\Http\Requests\Submission\UpdateSubmissionStatusRequest;
 use App\Http\Resources\ReviewResource;
 use App\Http\Resources\SubmissionResource;
+use App\Models\Publication;
 use App\Models\Submission;
+use App\Notifications\SubmissionStatusUpdated;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 
 class SubmissionController extends Controller
 {
@@ -30,9 +34,31 @@ class SubmissionController extends Controller
             $query->where('submitter_id', $user->id);
         }
 
-        return ApiResponse::success(
-            SubmissionResource::collection($query->latest()->paginate($request->integer('per_page', 15)))
-        );
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+
+        if ($journalId = $request->query('journal_id')) {
+            $query->where('journal_id', $journalId);
+        }
+
+        if ($search = $request->query('search')) {
+            $query->where(function ($q) use ($search): void {
+                $q->where('title', 'like', "%{$search}%")
+                    ->orWhere('paper_code', 'like', "%{$search}%");
+            });
+        }
+
+        $submissions = $query->latest()->paginate($request->integer('per_page', 15));
+
+        return ApiResponse::success([
+            'items' => SubmissionResource::collection($submissions),
+            'meta' => [
+                'current_page' => $submissions->currentPage(),
+                'last_page' => $submissions->lastPage(),
+                'total' => $submissions->total(),
+            ],
+        ]);
     }
 
     public function show(Request $request, Submission $submission): JsonResponse
@@ -115,13 +141,42 @@ class SubmissionController extends Controller
 
     public function updateStatus(UpdateSubmissionStatusRequest $request, Submission $submission): JsonResponse
     {
-        $submission->update([
-            'status' => SubmissionStatus::from($request->string('status')->toString()),
-        ]);
+        $newStatus = SubmissionStatus::from($request->string('status')->toString());
+
+        DB::transaction(function () use ($submission, $newStatus): void {
+            $submission->update(['status' => $newStatus]);
+
+            if ($newStatus === SubmissionStatus::Published && ! $submission->publication()->exists()) {
+                $submission->loadMissing('authors');
+                $corresponding = $submission->authors->firstWhere('is_corresponding', true) ?? $submission->authors->first();
+
+                Publication::create([
+                    'submission_id' => $submission->id,
+                    'journal_id' => $submission->journal_id,
+                    'discipline_id' => $submission->discipline_id,
+                    'slug' => Str::slug($submission->title) . '-' . strtolower($submission->paper_code),
+                    'title' => $submission->title,
+                    'abstract' => $submission->abstract,
+                    'authors_display' => $submission->authors->pluck('full_name')->join(', ') ?: 'CAMNOI Author',
+                    'primary_affiliation' => $corresponding?->institution ?? 'Independent Researcher',
+                    'doi' => '10.0000/camnoi.' . now()->year . '.' . strtolower($submission->paper_code),
+                    'open_access' => true,
+                    'published_on' => now(),
+                ]);
+            }
+        });
+
+        $submission->load(['authors', 'publication', 'submitter']);
+        $correspondingEmail = $submission->authors->firstWhere('is_corresponding', true)?->email
+            ?? $submission->submitter?->email;
+
+        if ($correspondingEmail) {
+            Notification::route('mail', $correspondingEmail)->notify(new SubmissionStatusUpdated($submission));
+        }
 
         return ApiResponse::success(
-            new SubmissionResource($submission->fresh(['journal', 'discipline'])),
-            'Submission status updated.'
+            new SubmissionResource($submission->fresh(['journal', 'discipline', 'authors', 'files', 'reviews'])),
+            'Submission status updated and author notified.'
         );
     }
 

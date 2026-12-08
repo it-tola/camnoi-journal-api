@@ -7,10 +7,12 @@ use App\Enums\SubmissionStatus;
 use App\Models\Discipline;
 use App\Models\Journal;
 use App\Models\User;
+use App\Notifications\SubmissionStatusUpdated;
 use App\Support\BakongKhqrClient;
 use Database\Seeders\MvpSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -77,7 +79,14 @@ class MvpApiTest extends TestCase
         $journalId = Journal::first()->id;
         $disciplineId = Discipline::first()->id;
 
-        // 2. Submission blocked without active 1-year subscription
+        // 1b. Free Basic plan ($0) does NOT unlock paper submission
+        $this->withToken($token)->postJson('/api/v1/subscriptions', [
+            'plan' => 'basic',
+        ])->assertCreated()
+            ->assertJsonPath('data.status', 'active')
+            ->assertJsonPath('data.amount', 0);
+
+        // 2. Submission blocked without paid 1-year subscription ($1 or $5)
         $this->withToken($token)->postJson('/api/v1/submissions', [
             'journal_id' => $journalId,
             'discipline_id' => $disciplineId,
@@ -182,5 +191,60 @@ class MvpApiTest extends TestCase
         $this->getJson("/api/v1/payments/{$transactionId}/check")
             ->assertOk()
             ->assertJsonPath('data.status', 'paid');
+    }
+
+    public function test_admin_dashboard_endpoints_and_publish_notification(): void
+    {
+        Notification::fake();
+
+        $editor = User::where('email', 'editor@camnoi.org')->first();
+        $researcher = User::create([
+            'name' => 'Researcher Test',
+            'email' => 'researcher@rupp.edu.kh',
+            'password' => 'password123',
+        ]);
+
+        // Non-editorial user cannot access admin endpoints
+        $this->actingAs($researcher)
+            ->getJson('/api/v1/admin/overview')
+            ->assertForbidden();
+
+        // Editor can access overview, users, payments, registrations
+        $this->actingAs($editor)
+            ->getJson('/api/v1/admin/overview')
+            ->assertOk()
+            ->assertJsonStructure([
+                'data' => ['kpis', 'monthly_series', 'status_breakdown', 'recent_submissions'],
+            ]);
+
+        $this->actingAs($editor)
+            ->getJson('/api/v1/admin/users?search=Researcher')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items');
+
+        $this->actingAs($editor)
+            ->postJson('/api/v1/admin/users', [
+                'name' => 'New Reviewer',
+                'email' => 'new-reviewer@rupp.edu.kh',
+                'password' => 'password123',
+                'role' => 'reviewer',
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.role', 'reviewer');
+
+        $this->actingAs($editor)
+            ->patchJson("/api/v1/admin/users/{$researcher->id}", ['role' => 'reviewer'])
+            ->assertOk()
+            ->assertJsonPath('data.role', 'reviewer');
+
+        $this->actingAs($editor)
+            ->getJson('/api/v1/admin/payments')
+            ->assertOk()
+            ->assertJsonStructure(['data' => ['items', 'kpis', 'meta']]);
+
+        $this->actingAs($editor)
+            ->getJson('/api/v1/admin/conference/registrations')
+            ->assertOk()
+            ->assertJsonStructure(['data' => ['items', 'kpis', 'meta']]);
     }
 }

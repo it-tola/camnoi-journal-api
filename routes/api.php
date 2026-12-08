@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConferenceController;
 use App\Http\Controllers\Api\PaymentController;
@@ -45,5 +46,20 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/submissions/{submission}', [SubmissionController::class, 'show']);
         Route::patch('/submissions/{submission}/status', [SubmissionController::class, 'updateStatus']);
         Route::post('/submissions/{submission}/reviews', [SubmissionController::class, 'storeReview']);
+
+        // Admin & Editorial Management
+        Route::prefix('admin')->middleware('editorial')->group(function (): void {
+            Route::get('/overview', [AdminController::class, 'overview']);
+            Route::get('/users', [AdminController::class, 'users']);
+            Route::post('/users', [AdminController::class, 'storeUser']);
+            Route::patch('/users/{user}', [AdminController::class, 'updateUser']);
+            Route::delete('/users/{user}', [AdminController::class, 'deleteUser']);
+            Route::get('/payments', [AdminController::class, 'payments']);
+            Route::get('/subscriptions', [AdminController::class, 'subscriptions']);
+            Route::get('/conference/registrations', [AdminController::class, 'registrations']);
+            Route::post('/news', [AdminController::class, 'storeNews']);
+            Route::patch('/news/{newsArticle}', [AdminController::class, 'updateNews']);
+            Route::delete('/news/{newsArticle}', [AdminController::class, 'deleteNews']);
+        });
     });
 });

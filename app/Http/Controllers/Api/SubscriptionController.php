@@ -25,6 +25,7 @@ class SubscriptionController extends Controller
             'label' => $plan->label(),
             'price_usd' => $plan->priceUsd(),
             'duration_years' => $plan->durationYears(),
+            'can_submit_papers' => $plan->canSubmitPapers(),
         ]);
 
         return ApiResponse::success($plans);
