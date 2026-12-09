@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\FileKind;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -9,6 +10,11 @@ class PublicationResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $hasPdf = $this->whenLoaded('submission', function () {
+            $files = $this->submission?->files ?? collect();
+            return $files->contains(fn ($f) => in_array($f->file_kind, [FileKind::CameraReady, FileKind::Manuscript], true));
+        }, false);
+
         return [
             'id' => $this->id,
             'slug' => $this->slug,
@@ -23,6 +29,7 @@ class PublicationResource extends JsonResource
             'journal' => $this->whenLoaded('journal', fn () => $this->journal->name),
             'doi' => $this->doi,
             'open_access' => $this->open_access,
+            'has_pdf' => (bool) $hasPdf,
         ];
     }
 }

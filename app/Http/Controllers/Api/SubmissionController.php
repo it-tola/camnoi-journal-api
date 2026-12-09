@@ -8,6 +8,7 @@ use App\Enums\SubmissionStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Submission\StoreReviewRequest;
 use App\Http\Requests\Submission\StoreSubmissionRequest;
+use App\Http\Requests\Submission\UpdateSubmissionRequest;
 use App\Http\Requests\Submission\UpdateSubmissionStatusRequest;
 use App\Http\Resources\ReviewResource;
 use App\Http\Resources\SubmissionResource;
@@ -28,7 +29,7 @@ class SubmissionController extends Controller
     {
         $user = $request->user();
 
-        $query = Submission::query()->with(['journal', 'discipline', 'authors', 'files']);
+        $query = Submission::query()->with(['journal', 'discipline', 'authors', 'files', 'publication']);
 
         if (! $user->isEditorialStaff()) {
             $query->where('submitter_id', $user->id);
@@ -72,7 +73,7 @@ class SubmissionController extends Controller
         );
 
         return ApiResponse::success(
-            new SubmissionResource($submission->load(['journal', 'discipline', 'authors', 'files', 'reviews']))
+            new SubmissionResource($submission->load(['journal', 'discipline', 'authors', 'files', 'reviews', 'publication']))
         );
     }
 
@@ -136,6 +137,29 @@ class SubmissionController extends Controller
             new SubmissionResource($submission->load(['journal', 'discipline', 'authors', 'files'])),
             'Manuscript submitted successfully.',
             201,
+        );
+    }
+
+    public function update(UpdateSubmissionRequest $request, Submission $submission): JsonResponse
+    {
+        DB::transaction(function () use ($request, $submission): void {
+            $nextStatus = $submission->status === SubmissionStatus::RevisionRequired
+                ? SubmissionStatus::Submitted
+                : $submission->status;
+
+            $submission->update([
+                ...$request->safe()->only(['title', 'abstract', 'keywords', 'article_type']),
+                'status' => $nextStatus,
+            ]);
+
+            if ($request->hasFile('manuscript')) {
+                $this->storeFile($submission, $request->file('manuscript'), FileKind::Manuscript);
+            }
+        });
+
+        return ApiResponse::success(
+            new SubmissionResource($submission->fresh(['journal', 'discipline', 'authors', 'files', 'reviews'])),
+            'Submission updated successfully.'
         );
     }
 

@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\PaymentStatus;
 use App\Enums\SubmissionStatus;
+use App\Enums\SubscriptionStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\StoreNewsArticleRequest;
 use App\Http\Requests\Admin\StoreUserRequest;
+use App\Http\Requests\Admin\UpdatePaymentStatusRequest;
 use App\Http\Requests\Admin\UpdateUserRequest;
 use App\Http\Resources\ConferenceRegistrationResource;
 use App\Http\Resources\NewsArticleResource;
@@ -24,6 +26,7 @@ use App\Models\User;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class AdminController extends Controller
@@ -172,6 +175,38 @@ class AdminController extends Controller
                 'total' => $payments->total(),
             ],
         ]);
+    }
+
+    public function updatePaymentStatus(UpdatePaymentStatusRequest $request, Payment $payment): JsonResponse
+    {
+        $newStatus = PaymentStatus::from($request->string('status')->toString());
+
+        DB::transaction(function () use ($payment, $newStatus): void {
+            $payment->loadMissing('payable');
+
+            if ($newStatus === PaymentStatus::Paid) {
+                $payment->markAsPaid();
+                return;
+            }
+
+            $payment->update([
+                'status' => $newStatus,
+                'paid_at' => null,
+            ]);
+
+            if ($newStatus === PaymentStatus::Cancelled) {
+                if ($payment->payable instanceof Subscription) {
+                    $payment->payable->update(['status' => SubscriptionStatus::Cancelled]);
+                } elseif ($payment->payable instanceof ConferenceRegistration) {
+                    $payment->payable->update(['payment_status' => PaymentStatus::Cancelled]);
+                }
+            }
+        });
+
+        return ApiResponse::success(
+            new PaymentResource($payment->fresh()),
+            'Payment status updated.'
+        );
     }
 
     public function subscriptions(Request $request): JsonResponse

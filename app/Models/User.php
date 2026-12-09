@@ -71,26 +71,37 @@ class User extends Authenticatable
      */
     public function hasActiveSubscription(): bool
     {
+        return $this->activeSubscriptionPlan() !== null;
+    }
+
+    public function activeSubscriptionPlan(): ?string
+    {
         $paidPlans = [SubscriptionPlan::Professional, SubscriptionPlan::Institutional];
 
-        $hasDirect = $this->subscriptions()
+        $direct = $this->subscriptions()
             ->active()
             ->whereIn('plan', $paidPlans)
-            ->exists();
+            ->latest('expires_at')
+            ->first();
 
-        if ($hasDirect) {
-            return true;
+        if ($direct) {
+            return $direct->plan->shortLabel();
         }
 
         if ($this->institution_id !== null) {
-            return Subscription::query()
+            $institutional = Subscription::query()
                 ->where('institution_id', $this->institution_id)
                 ->whereIn('plan', $paidPlans)
                 ->active()
-                ->exists();
+                ->latest('expires_at')
+                ->first();
+
+            if ($institutional) {
+                return $institutional->plan->shortLabel();
+            }
         }
 
-        return false;
+        return null;
     }
 
     public function isEditorialStaff(): bool

@@ -17,6 +17,15 @@ enum SubscriptionPlan: string
         };
     }
 
+    public function shortLabel(): string
+    {
+        return match ($this) {
+            self::Basic => 'Basic',
+            self::Professional => 'Researcher',
+            self::Institutional => 'Institutional',
+        };
+    }
+
     public function priceUsd(): float
     {
         return match ($this) {

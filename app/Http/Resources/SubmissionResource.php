@@ -18,6 +18,7 @@ class SubmissionResource extends JsonResource
             'article_type' => $this->article_type?->value,
             'status' => $this->status?->value,
             'submitted_at' => $this->submitted_at?->toIso8601String(),
+            'publication_slug' => $this->whenLoaded('publication', fn () => $this->publication?->slug),
             'journal' => $this->whenLoaded('journal', fn () => new JournalResource($this->journal)),
             'discipline' => $this->whenLoaded('discipline', fn () => new DisciplineResource($this->discipline)),
             'authors' => SubmissionAuthorResource::collection($this->whenLoaded('authors')),

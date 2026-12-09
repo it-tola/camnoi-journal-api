@@ -154,12 +154,31 @@ class MvpApiTest extends TestCase
         $submissionId = $submitRes->json('data.id');
         $this->assertStringStartsWith('CN-', $paperCode);
 
+        // 6b. Author can edit submission while status is submitted
+        $this->withToken($token)
+            ->patchJson("/api/v1/submissions/{$submissionId}", [
+                'title' => 'Updated Clean Energy Manuscript Title',
+                'abstract' => str_repeat('Updated research abstract content. ', 4),
+                'keywords' => 'energy, clean-tech',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Updated Clean Energy Manuscript Title');
+
         // 7. Editor updates submission status
         $editor = User::where('email', 'editor@camnoi.org')->first();
         $this->actingAs($editor)
             ->patchJson("/api/v1/submissions/{$submissionId}/status", ['status' => 'accepted'])
             ->assertOk()
             ->assertJsonPath('data.status', 'accepted');
+
+        // 7b. Author cannot edit submission once accepted
+        $this->withToken($token)
+            ->patchJson("/api/v1/submissions/{$submissionId}", [
+                'title' => 'Should Not Update',
+                'abstract' => str_repeat('Blocked edit attempt. ', 5),
+                'keywords' => 'blocked',
+            ])
+            ->assertForbidden();
     }
 
     public function test_conference_registration_with_bakong_payment(): void
@@ -242,9 +261,58 @@ class MvpApiTest extends TestCase
             ->assertOk()
             ->assertJsonStructure(['data' => ['items', 'kpis', 'meta']]);
 
+        $pendingPayment = \App\Models\Payment::create([
+            'payable_type' => \App\Models\Subscription::class,
+            'payable_id' => \App\Models\Subscription::create([
+                'user_id' => $researcher->id,
+                'plan' => \App\Enums\SubscriptionPlan::Professional,
+                'amount' => 1.00,
+                'status' => \App\Enums\SubscriptionStatus::Pending,
+            ])->id,
+            'transaction_id' => 'TXN-ADMIN-TEST',
+            'bill_number' => 'SUB-ADMINTEST',
+            'amount' => 1.00,
+            'currency' => 'USD',
+            'status' => PaymentStatus::Pending,
+        ]);
+
+        $this->actingAs($editor)
+            ->patchJson("/api/v1/admin/payments/{$pendingPayment->id}/status", ['status' => 'paid'])
+            ->assertOk()
+            ->assertJsonPath('data.status', 'paid');
+
+        $this->assertTrue($researcher->fresh()->hasActiveSubscription());
+
         $this->actingAs($editor)
             ->getJson('/api/v1/admin/conference/registrations')
             ->assertOk()
             ->assertJsonStructure(['data' => ['items', 'kpis', 'meta']]);
+    }
+
+    public function test_user_can_update_profile_and_password(): void
+    {
+        $user = User::create([
+            'name' => 'Profile User',
+            'email' => 'profile@rupp.edu.kh',
+            'password' => 'password123',
+        ]);
+
+        $this->actingAs($user)
+            ->patchJson('/api/v1/auth/profile', [
+                'name' => 'Dr. Profile User',
+                'department' => 'Environmental Science',
+                'orcid' => '0000-0002-1825-0097',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Dr. Profile User')
+            ->assertJsonPath('data.department', 'Environmental Science');
+
+        $this->actingAs($user)
+            ->patchJson('/api/v1/auth/password', [
+                'current_password' => 'password123',
+                'password' => 'newpassword123',
+                'password_confirmation' => 'newpassword123',
+            ])
+            ->assertOk();
     }
 }

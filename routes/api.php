@@ -17,8 +17,10 @@ Route::prefix('v1')->group(function (): void {
     // Public Discovery: Publications, Journals, Disciplines
     Route::get('/publications', [PublicationController::class, 'index']);
     Route::get('/publications/{slug}', [PublicationController::class, 'show']);
+    Route::get('/publications/{slug}/pdf', [PublicationController::class, 'pdf']);
     Route::get('/journals', [PublicationController::class, 'journals']);
     Route::get('/disciplines', [PublicationController::class, 'disciplines']);
+    Route::get('/institutions', [AuthController::class, 'institutions']);
 
     // Public Subscriptions Plans & Bakong Payment Verification
     Route::get('/subscription-plans', [SubscriptionController::class, 'plans']);
@@ -34,6 +36,8 @@ Route::prefix('v1')->group(function (): void {
     // Authenticated Researcher / Reviewer / Editor Routes
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::get('/auth/me', [AuthController::class, 'me']);
+        Route::patch('/auth/profile', [AuthController::class, 'updateProfile']);
+        Route::patch('/auth/password', [AuthController::class, 'updatePassword']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
 
         // Subscriptions (1-year paper submission fee)
@@ -44,6 +48,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/submissions', [SubmissionController::class, 'index']);
         Route::post('/submissions', [SubmissionController::class, 'store']);
         Route::get('/submissions/{submission}', [SubmissionController::class, 'show']);
+        Route::patch('/submissions/{submission}', [SubmissionController::class, 'update']);
         Route::patch('/submissions/{submission}/status', [SubmissionController::class, 'updateStatus']);
         Route::post('/submissions/{submission}/reviews', [SubmissionController::class, 'storeReview']);
 
@@ -55,6 +60,7 @@ Route::prefix('v1')->group(function (): void {
             Route::patch('/users/{user}', [AdminController::class, 'updateUser']);
             Route::delete('/users/{user}', [AdminController::class, 'deleteUser']);
             Route::get('/payments', [AdminController::class, 'payments']);
+            Route::patch('/payments/{payment}/status', [AdminController::class, 'updatePaymentStatus']);
             Route::get('/subscriptions', [AdminController::class, 'subscriptions']);
             Route::get('/conference/registrations', [AdminController::class, 'registrations']);
             Route::post('/news', [AdminController::class, 'storeNews']);

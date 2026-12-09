@@ -6,7 +6,10 @@ use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Http\Requests\Auth\UpdatePasswordRequest;
+use App\Http\Requests\Auth\UpdateProfileRequest;
 use App\Http\Resources\UserResource;
+use App\Models\Institution;
 use App\Models\User;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -56,5 +59,32 @@ class AuthController extends Controller
         $request->user()->currentAccessToken()?->delete();
 
         return ApiResponse::success(null, 'Logged out successfully.');
+    }
+
+    public function updateProfile(UpdateProfileRequest $request): JsonResponse
+    {
+        $user = $request->user();
+        $user->update($request->validated());
+
+        return ApiResponse::success(
+            new UserResource($user->fresh('institution')),
+            'Profile updated successfully.'
+        );
+    }
+
+    public function updatePassword(UpdatePasswordRequest $request): JsonResponse
+    {
+        $request->user()->update([
+            'password' => $request->string('password')->toString(),
+        ]);
+
+        return ApiResponse::success(null, 'Password updated successfully.');
+    }
+
+    public function institutions(): JsonResponse
+    {
+        return ApiResponse::success(
+            Institution::query()->orderBy('name')->get(['id', 'name', 'country'])
+        );
     }
 }

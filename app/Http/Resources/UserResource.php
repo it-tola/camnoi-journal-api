@@ -22,6 +22,7 @@ class UserResource extends JsonResource
                 'country' => $this->institution->country,
             ]),
             'has_active_subscription' => $this->hasActiveSubscription(),
+            'subscription_plan' => $this->activeSubscriptionPlan(),
         ];
     }
 }

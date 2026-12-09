@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\FileKind;
+use App\Exceptions\ResourceNotFoundException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\DisciplineResource;
 use App\Http\Resources\JournalResource;
@@ -12,6 +14,8 @@ use App\Models\Publication;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class PublicationController extends Controller
 {
@@ -59,11 +63,35 @@ class PublicationController extends Controller
     public function show(string $slug): JsonResponse
     {
         $publication = Publication::query()
-            ->with(['journal', 'discipline', 'tags'])
+            ->with(['journal', 'discipline', 'tags', 'submission.files'])
             ->where('slug', $slug)
             ->firstOrFail();
 
         return ApiResponse::success(new PublicationResource($publication));
+    }
+
+    public function pdf(string $slug): BinaryFileResponse
+    {
+        $publication = Publication::query()
+            ->with('submission.files')
+            ->where('slug', $slug)
+            ->firstOrFail();
+
+        $files = $publication->submission?->files ?? collect();
+        $pdfFile = $files->firstWhere('file_kind', FileKind::CameraReady)
+            ?? $files->firstWhere('file_kind', FileKind::Manuscript);
+
+        if (! $pdfFile || ! Storage::disk('local')->exists($pdfFile->storage_key)) {
+            throw new ResourceNotFoundException('Manuscript file not found.');
+        }
+
+        return response()->file(
+            Storage::disk('local')->path($pdfFile->storage_key),
+            [
+                'Content-Type' => $pdfFile->mime_type ?: 'application/pdf',
+                'Content-Disposition' => 'inline; filename="' . $pdfFile->file_name . '"',
+            ]
+        );
     }
 
     public function journals(): JsonResponse
